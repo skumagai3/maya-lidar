@@ -106,6 +106,22 @@ trains for the full `epochs`, with no early stopping.
 For reference, the best challenge entries reached a mean IoU of about 0.83 using lidar
 alone.
 
+## Results
+
+Test IoU on the official Chactún test split (tiles 1765-2093), with per-class thresholds chosen on validation:
+
+| Model | Building | Platform | Aguada | Mean |
+|---|---|---|---|---|
+| U-Net from scratch, BCE + Dice | 0.714 | 0.630 | 0.480 | 0.608 |
+| U-Net from scratch, BCE + Dice without absent classes | **0.731** | **0.648** | **0.608** | **0.663** |
+| U-Net with ImageNet ResNet50 encoder, same loss | 0.729 | 0.633 | 0.564 | 0.642 |
+
+Aguadas (water reservoirs) are the hard class: they are in 54 of the 1,500 training tiles. With a standard BCE + Dice loss, the Dice term for a class with no pixels in a batch can only be lowered by predicting zero everywhere, and the model stopped predicting aguadas about 33 epochs in. Leaving such classes out of the Dice average for that batch fixed this. The pretrained ResNet50 encoder did not improve on the U-Net trained from scratch.
+
+The validation split has only about 10 aguada objects, so aguada scores move a lot between splits and runs; building and platform scores are stable to about ±0.01.
+
+![Test IoU per class](docs/figures/results_test_iou.png)
+
 ## Layout
 
 ```
