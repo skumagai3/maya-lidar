@@ -49,11 +49,41 @@ def best_thresholds(sweep: dict) -> dict:
     return {c: max(v, key=v.get) for c, v in sweep.items()}
 
 
-def scores(Y, S, thresholds: dict | float = 0.5) -> dict:
-    """Per-class IoU and their unweighted mean, at fixed thresholds."""
+def remove_small_objects(P: np.ndarray, min_px: int) -> np.ndarray:
+    """P: (N, H, W) binary predictions. Removes 8-connected components with fewer
+    than min_px pixels in each tile (same connectivity as object_size_stats)."""
+    from scipy import ndimage
+
+    out = P.astype(bool).copy()
+    if min_px <= 1:
+        return out
+    conn = np.ones((3, 3), bool)
+    for k in range(len(out)):
+        L, n = ndimage.label(out[k], conn)
+        if n:
+            area = ndimage.sum(np.ones_like(out[k]), L, np.arange(1, n + 1))
+            out[k][np.isin(L, np.flatnonzero(area < min_px) + 1)] = False
+    return out
+
+
+def scores(Y, S, thresholds: dict | float = 0.5, min_area_m2: dict | None = None,
+           m2_per_px: float = 0.25) -> dict:
+    """Per-class IoU and their unweighted mean, at fixed thresholds. min_area_m2
+    ({class: m2}) drops predicted objects smaller than that before scoring; classes
+    not listed are left as they are."""
     th = thresholds if isinstance(thresholds, dict) else {c: thresholds for c in CLASSES}
-    per = {c: iou(Y[..., i], S[..., i], th[c]) for i, c in enumerate(CLASSES)}
-    return {"iou": per, "mean_iou": float(np.nanmean(list(per.values()))), "thresholds": th}
+    min_area_m2 = min_area_m2 or {}
+    per = {}
+    for i, c in enumerate(CLASSES):
+        if min_area_m2.get(c, 0) > 0:
+            p = remove_small_objects(S[..., i] > th[c], int(np.ceil(min_area_m2[c] / m2_per_px)))
+            per[c] = iou(Y[..., i], p, 0.5)
+        else:
+            per[c] = iou(Y[..., i], S[..., i], th[c])
+    out = {"iou": per, "mean_iou": float(np.nanmean(list(per.values()))), "thresholds": th}
+    if min_area_m2:
+        out["min_area_m2"] = dict(min_area_m2)
+    return out
 
 
 def per_tile_errors(Y, S, thresholds: dict, cls: str) -> dict:

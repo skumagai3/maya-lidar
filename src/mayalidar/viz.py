@@ -111,16 +111,16 @@ def show_tile(x, y, title, s=None, thresholds=None):
     """
     th = thresholds or {c: 0.5 for c in CLASSES}
     rows = 1 if s is None else 3
-    fig, ax = plt.subplots(rows, 5, figsize=(17, 3.6 * rows), squeeze=False)
+    fig, ax = plt.subplots(rows, 5, figsize=(17, 3.8 * rows), squeeze=False)
     for i in range(3):
         ax[0, i].imshow(stretch(x[..., i]), cmap="gray")
-        ax[0, i].set_title(BAND_NAMES[i], fontsize=9)
         ax[0, i].set_xticks([]), ax[0, i].set_yticks([])
+        ax[0, i].set_xlabel(BAND_NAMES[i], fontsize=9)
     _scale_bar(ax[0, 0])
     _background(ax[0, 3], x)
     for i, c in enumerate(CLASSES):
         _outlines(ax[0, 3], y[..., i] > 0.5, CLASS_COLORS[c])
-    ax[0, 3].set_title("labels over sky-view factor", fontsize=9)
+    ax[0, 3].set_xlabel("labels over sky-view factor", fontsize=9)
     if s is None:
         ax[0, 4].axis("off")
         _class_legend(ax[0, 4], loc="center")
@@ -132,19 +132,19 @@ def show_tile(x, y, title, s=None, thresholds=None):
     for i, c in enumerate(CLASSES):
         _outlines(ax[0, 4], y[..., i] > 0.5, CLASS_COLORS[c])
         _outlines(ax[0, 4], s[..., i] > th[c], CLASS_COLORS[c], dashed=True)
-    ax[0, 4].set_title("labels (solid) and predictions (dashed)", fontsize=9)
+    ax[0, 4].set_xlabel("labels (solid) and predictions (dashed)", fontsize=9)
 
     for i, c in enumerate(CLASSES):
         a = ax[1, i]
         im = a.imshow(s[..., i], cmap="viridis", vmin=0, vmax=1)
         _outlines(a, y[..., i] > 0.5, "white", lw=1.0)
-        a.set_title(f"{c}: sigmoid output (white: label)", fontsize=9)
         a.set_xticks([]), a.set_yticks([])
+        a.set_xlabel(f"{c}: sigmoid output (white: label)", fontsize=9)
 
         b = ax[2, i]
         _background(b, x)
         _error_fill(b, y[..., i] > 0.5, s[..., i] > th[c])
-        b.set_title(f"{c}: errors, threshold {th[c]:.2f}", fontsize=9)
+        b.set_xlabel(f"{c}: errors, threshold {th[c]:.2f}", fontsize=9)
     ax[1, 3].axis("off")
     cax = ax[1, 3].inset_axes([0.05, 0.1, 0.07, 0.8])
     fig.colorbar(im, cax=cax, label="sigmoid output")
@@ -157,7 +157,7 @@ def show_tile(x, y, title, s=None, thresholds=None):
     iou = _tile_iou(y, s, th)
     sub = ", ".join(f"{c} {v:.2f}" if np.isfinite(v) else f"{c} n/a" for c, v in iou.items())
     fig.suptitle(f"{title}\nIoU on this tile: {sub}")
-    fig.tight_layout(h_pad=1.5)
+    fig.tight_layout(h_pad=2.0)
     return fig
 
 
@@ -167,7 +167,7 @@ def gallery(xs, ys, ss, thresholds, panel_titles, title, cls=None, ncols=4):
     xs: list of (H, W, 3) lidar tiles; ys, ss: matching labels and sigmoid outputs."""
     n = len(xs)
     nrows = int(np.ceil(n / ncols))
-    fig, ax = plt.subplots(nrows, ncols, figsize=(3.4 * ncols, 3.5 * nrows + 0.6), squeeze=False)
+    fig, ax = plt.subplots(nrows, ncols, figsize=(3.4 * ncols, 3.7 * nrows + 0.8), squeeze=False)
     for k, a in enumerate(ax.flat):
         if k >= n:
             a.axis("off")
@@ -180,14 +180,14 @@ def gallery(xs, ys, ss, thresholds, panel_titles, title, cls=None, ncols=4):
         else:
             i = CLASSES.index(cls)
             _error_fill(a, ys[k][..., i] > 0.5, ss[k][..., i] > thresholds[cls])
-        a.set_title(panel_titles[k], fontsize=8)
+        a.set_xlabel(panel_titles[k], fontsize=8)
     _scale_bar(ax[0, 0])
     if cls is None:
         _class_legend(fig, loc="lower center", ncol=5)
     else:
         _error_legend(fig, loc="lower center", ncol=3)
     fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.05, 1, 1), h_pad=1.0)
     return fig
 
 
