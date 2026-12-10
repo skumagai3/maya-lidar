@@ -29,8 +29,9 @@ def up_block(x, skip, filters):
     return conv_block(x, filters)
 
 
-def unet(input_shape=(480, 480, 3), n_classes=len(CLASSES), base_filters=32, depth=4, dropout=0.0):
-    """Plain 2D U-Net. 480 is divisible by 2**4, so depth <= 4 keeps shapes exact.
+def unet(input_shape=(None, None, 3), n_classes=len(CLASSES), base_filters=32, depth=4, dropout=0.0):
+    """Plain 2D U-Net. Tile height and width must be divisible by 2**depth (480 is,
+    for depth <= 5) so that decoder and skip shapes match.
     dropout > 0 adds SpatialDropout2D after the bottleneck block."""
     inp = keras.Input(input_shape)
     x, skips = inp, []
@@ -48,12 +49,12 @@ def unet(input_shape=(480, 480, 3), n_classes=len(CLASSES), base_filters=32, dep
 RESNET50_SKIPS = ("conv1_relu", "conv2_block3_out", "conv3_block4_out", "conv4_block6_out")
 
 
-def resnet50_unet(input_shape=(480, 480, 3), n_classes=len(CLASSES), weights="imagenet",
+def resnet50_unet(input_shape=(None, None, 3), n_classes=len(CLASSES), weights="imagenet",
                   freeze_encoder=True):
     """U-Net decoder on an ImageNet-pretrained ResNet50 encoder. The encoder
-    downsamples by 32 and 480 / 32 = 15, so shapes stay exact. Inputs are the three
-    standardized relief channels, not RGB. Train with the encoder frozen first,
-    then call `unfreeze` and fine-tune at a lower learning rate."""
+    downsamples by 32, so tile height and width must be divisible by 32 (480 / 32 = 15).
+    Inputs are the three standardized relief channels, not RGB. Train with the encoder
+    frozen first, then call `unfreeze` and fine-tune at a lower learning rate."""
     enc = keras.applications.ResNet50(include_top=False, weights=weights, input_shape=input_shape)
     enc.trainable = not freeze_encoder
     skips = [enc.get_layer(n).output for n in RESNET50_SKIPS]  # strides 2, 4, 8, 16
