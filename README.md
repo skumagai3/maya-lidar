@@ -84,7 +84,11 @@ pip install -e .
 
 Inputs are standardized per band with the training tiles' mean and standard deviation.
 Augmentation is limited to 90-degree rotations and flips. The loss is BCE plus soft
-Dice, weighted equally. The reported metric is IoU per class, with true positives,
+Dice, weighted equally. A class with no labeled pixels in a batch gets no Dice term
+for that batch (`loss.dice_skip_absent_classes`); otherwise that term can only be
+lowered by pushing the class's outputs toward zero, and aguadas, in 54 of 1,500
+training tiles, collapsed to zero output midway through training. BCE still covers
+every class. The reported metric is IoU per class, with true positives,
 false positives and false negatives summed over every pixel of the evaluated split
 before dividing, as in the challenge. A pixel counts as a class when its sigmoid output
 exceeds a per-class threshold chosen on validation; scores at a fixed 0.5 are saved too.
@@ -93,10 +97,8 @@ lowest validation loss: with a rare class, the loss can drop by suppressing that
 entirely, which happened in the first baseline run.
 
 Settings live in `configs/`. Options that are off by default: bottleneck dropout
-(`model.dropout`), frequency-based class weights in the Dice term
-(`loss.dice_class_weights: inv_sqrt_frequency`), and leaving a class out of the Dice
-term in batches where it has no labeled pixels (`loss.dice_skip_absent_classes`). The
-last one has its own config, `unet_scratch_dice_skip_absent`, selectable in notebook 02.
+(`model.dropout`) and frequency-based class weights in the Dice term
+(`loss.dice_class_weights: inv_sqrt_frequency`).
 
 For reference, the best challenge entries reached a mean IoU of about 0.83 using lidar
 alone.

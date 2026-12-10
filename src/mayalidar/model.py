@@ -77,17 +77,18 @@ def unfreeze(model, from_layer="conv4_block1_1_conv"):
             layer.trainable = True
 
 
-def dice_bce_loss(class_weights=(1.0, 1.0, 1.0), bce_weight=1.0, smooth=1.0, skip_absent_classes=False):
+def dice_bce_loss(class_weights=(1.0, 1.0, 1.0), bce_weight=1.0, smooth=1.0, skip_absent_classes=True):
     """bce_weight * BCE + weighted mean over classes of (1 - soft Dice).
 
     BCE is averaged over pixels and classes. Soft Dice is computed per class over
-    the whole batch. With the defaults this is the common unweighted BCE + Dice.
+    the whole batch.
 
     In a batch with no labeled pixels of class c, its Dice term reduces to
     1 - smooth / (sum of its sigmoid outputs + smooth), which can only be lowered by
-    pushing every output for c toward zero. With skip_absent_classes=True, such
-    classes are left out of the Dice average for that batch (BCE still covers
-    them). If no class is present, the Dice part is zero."""
+    pushing every output for c toward zero. With skip_absent_classes=True (the
+    default), such classes are left out of the Dice average for that batch (BCE
+    still covers them). If no class is present, the Dice part is zero.
+    skip_absent_classes=False gives the common unweighted BCE + Dice."""
     w = ops.convert_to_tensor(class_weights, "float32")
 
     def loss(y_true, y_pred):
