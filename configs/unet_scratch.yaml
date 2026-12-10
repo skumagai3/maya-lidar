@@ -21,6 +21,9 @@ train:
   batch_size: 4
   epochs: 60
   learning_rate: 1.0e-3
+  lr_schedule: plateau   # or cosine: warmup, then cosine decay to cosine_alpha * learning_rate at the last epoch
+  warmup_epochs: 0       # cosine only: linear warmup from 0 to learning_rate
+  cosine_alpha: 0.0      # cosine only: final learning rate as a fraction of learning_rate
   weight_decay: 1.0e-4
   lr_patience: 5         # halve the learning rate after this many epochs without val_loss improvement
   early_stop_patience: 12

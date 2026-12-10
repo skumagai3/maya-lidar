@@ -1,6 +1,7 @@
 """Build, compile and train a model from an experiment config."""
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -57,12 +58,38 @@ def dice_class_weights(cfg: dict, pixel_fraction: list[float]) -> list[float]:
     raise ValueError(f"unknown dice_class_weights {mode}")
 
 
-def compile_model(net, cfg: dict, learning_rate: float, class_weights: list[float]):
+def learning_rate_schedule(cfg: dict, learning_rate: float, epochs: int, steps_per_epoch: int):
+    """The learning rate passed to the optimizer. With train.lr_schedule = plateau
+    (default) it is a constant, lowered by ReduceLROnPlateau. With cosine it rises
+    linearly from 0 over warmup_epochs, then follows a cosine down to
+    cosine_alpha * learning_rate at the end of the last epoch."""
+    import keras
+
+    t = cfg["train"]
+    kind = t.get("lr_schedule", "plateau")
+    if kind == "plateau":
+        return learning_rate
+    if kind != "cosine":
+        raise ValueError(f"unknown lr_schedule {kind}")
+    warmup = t.get("warmup_epochs", 0)
+    if warmup >= epochs:
+        raise ValueError(f"warmup_epochs ({warmup}) must be less than epochs ({epochs})")
+    decay_steps = (epochs - warmup) * steps_per_epoch
+    alpha = t.get("cosine_alpha", 0.0)
+    if warmup == 0:
+        return keras.optimizers.schedules.CosineDecay(learning_rate, decay_steps, alpha=alpha)
+    return keras.optimizers.schedules.CosineDecay(0.0, decay_steps, alpha=alpha, warmup_target=learning_rate,
+                                                  warmup_steps=warmup * steps_per_epoch)
+
+
+def compile_model(net, cfg: dict, learning_rate: float, class_weights: list[float],
+                  epochs: int = 1, steps_per_epoch: int = 1):
     import keras
     from . import model as M
 
+    lr = learning_rate_schedule(cfg, learning_rate, epochs, steps_per_epoch)
     net.compile(
-        optimizer=keras.optimizers.AdamW(learning_rate, weight_decay=cfg["train"]["weight_decay"]),
+        optimizer=keras.optimizers.AdamW(lr, weight_decay=cfg["train"]["weight_decay"]),
         loss=M.dice_bce_loss(class_weights, bce_weight=cfg["loss"]["bce_weight"],
                              skip_absent_classes=cfg["loss"].get("dice_skip_absent_classes", True)),
         metrics=M.iou_metrics(),
@@ -104,13 +131,20 @@ def _callbacks(run_dir: Path, cfg: dict, phase: str, best_so_far: float | None,
     log = "log.csv" if phase == "main" else f"log_{phase}.csv"
     tb_local, tb_saved = tb
     tb_dir = tb_local if phase == "main" else tb_local / phase
-    return [
+    cbs = [
         # restores model, optimizer and epoch from run_dir/backup_<phase> if the session died mid-phase
         keras.callbacks.BackupAndRestore(str(run_dir / f"backup_{phase}")),
         keras.callbacks.ModelCheckpoint(run_dir / "best.keras", monitor=CHECKPOINT_MONITOR, mode="max",
                                         save_best_only=True, initial_value_threshold=best_so_far),
-        keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=t["lr_patience"], min_lr=1e-6),
-        keras.callbacks.EarlyStopping(monitor="val_loss", patience=t["early_stop_patience"], restore_best_weights=True),
+    ]
+    # a cosine schedule sets the learning rate itself and assumes the phase runs all its epochs
+    if t.get("lr_schedule", "plateau") == "plateau":
+        cbs += [
+            keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=t["lr_patience"], min_lr=1e-6),
+            keras.callbacks.EarlyStopping(monitor="val_loss", patience=t["early_stop_patience"],
+                                          restore_best_weights=True),
+        ]
+    return cbs + [
         keras.callbacks.TensorBoard(str(tb_dir), write_graph=False),
         tiles_cb(tb_dir),
         RunLog(run_dir / log, tb_local, tb_saved),
@@ -148,6 +182,7 @@ def run(cfg: dict, train_tiles, val_tiles, run_dir: Path, smoke: bool = False):
     keras.utils.set_random_seed(t["seed"])
     ds_train = D.make_dataset(train_tiles, stats, MASK_PRESENT_VALUE, t["batch_size"], augment=True, shuffle=True,
                               cache=t.get("cache_train", True), seed=t["seed"])
+    steps = math.ceil(len(train_tiles) / t["batch_size"])  # the last batch keeps the remainder
     ds_val = D.make_dataset(val_tiles, stats, MASK_PRESENT_VALUE, t["batch_size"], cache=t.get("cache_val", True))
 
     from .callbacks import TileImages, pick_image_tiles
@@ -164,7 +199,7 @@ def run(cfg: dict, train_tiles, val_tiles, run_dir: Path, smoke: bool = False):
         print("main phase already finished; loaded best.keras")
     else:
         net = build_model(cfg)
-        compile_model(net, cfg, t["learning_rate"], cw)
+        compile_model(net, cfg, t["learning_rate"], cw, epochs, steps)
         net.fit(ds_train, validation_data=ds_val, epochs=epochs,
                 callbacks=_callbacks(run_dir, cfg, "main", _best_logged(run_dir, "log.csv"), tb, tiles_cb))
         main_done.touch()
@@ -172,8 +207,8 @@ def run(cfg: dict, train_tiles, val_tiles, run_dir: Path, smoke: bool = False):
     ft = cfg.get("finetune")
     if ft and cfg["model"]["name"] == "resnet50_unet" and not (run_dir / "phase_finetune.done").exists():
         M.unfreeze(net, ft["unfreeze_from"])
-        compile_model(net, cfg, t["learning_rate"] * ft["lr_factor"], cw)
         ft_epochs = cfg["smoke"]["epochs"] if smoke else ft["epochs"]
+        compile_model(net, cfg, t["learning_rate"] * ft["lr_factor"], cw, ft_epochs, steps)
         # best.keras is only overwritten if fine-tuning beats the best mean IoU so far
         net.fit(ds_train, validation_data=ds_val, epochs=ft_epochs,
                 callbacks=_callbacks(run_dir, cfg, "finetune", _best_logged(run_dir, "log.csv", "log_finetune.csv"),

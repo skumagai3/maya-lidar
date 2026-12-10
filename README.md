@@ -97,8 +97,11 @@ lowest validation loss: with a rare class, the loss can drop by suppressing that
 entirely, which happened in the first baseline run.
 
 Settings live in `configs/`. Options that are off by default: bottleneck dropout
-(`model.dropout`) and frequency-based class weights in the Dice term
-(`loss.dice_class_weights: inv_sqrt_frequency`).
+(`model.dropout`), frequency-based class weights in the Dice term
+(`loss.dice_class_weights: inv_sqrt_frequency`), and a cosine learning-rate schedule
+with optional linear warmup in place of halving on a validation-loss plateau
+(`train.lr_schedule: cosine`, with `warmup_epochs` and `cosine_alpha`). A cosine run
+trains for the full `epochs`, with no early stopping.
 
 For reference, the best challenge entries reached a mean IoU of about 0.83 using lidar
 alone.
