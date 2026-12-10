@@ -26,7 +26,6 @@ import tifffile
 CLASSES = ("building", "platform", "aguada")
 TILE_RE = re.compile(r"tile_(\d+)_(lidar|mask_building|mask_platform|mask_aguada)\.tiff?$", re.IGNORECASE)
 OFFICIAL_TEST_IDS = range(1765, 2094)
-TILE_PX = 480  # every Chactun tile is TILE_PX x TILE_PX pixels
 N_TILES = 2094
 
 
@@ -219,11 +218,8 @@ def make_dataset(tiles: list[Tile], stats: dict, present_value: int, batch_size:
 
     def _tf_load(p):
         x, y = tf.numpy_function(_load, [p], [tf.uint8, tf.uint8])
-        # Static spatial dims are required: with (None, None) Keras 3.14 and 3.15 fail in
-        # UpSampling2D(interpolation='bilinear'), whose resize checks `size[0] <= 0` in
-        # Python. A tile of another size now fails here instead of training silently.
-        x.set_shape([TILE_PX, TILE_PX, 3])
-        y.set_shape([TILE_PX, TILE_PX, len(CLASSES)])
+        x.set_shape([None, None, 3])
+        y.set_shape([None, None, len(CLASSES)])
         return x, y
 
     def _standardize(x, y):
