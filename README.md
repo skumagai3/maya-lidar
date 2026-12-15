@@ -2,6 +2,21 @@
 
 Semantic segmentation of ancient Maya structures in airborne lidar, in Keras.
 
+## Why this project
+
+In my PhD I used 3D U-Nets to segment the large-scale structure of the universe in
+cosmological simulations ([DeepVoid](https://github.com/skumagai3/deepvoid)), and I'm now
+using the same tools on MRI data ([MRI_Segment](https://github.com/skumagai3/MRI_Segment)).
+This project applies those semantic segmentation methods to a very different subject. I
+visited Tikal in Guatemala in middle school, and it made a huge impression on me. More
+recently I went to Tulum and Cobá and saw pyramids and buildings standing in dense jungle.
+Much of what's left of these cities is still hidden under that forest, but airborne lidar,
+a laser scanner flown over the canopy, can measure the ground underneath. From that you can
+map the buildings, platforms and reservoirs of places where people lived and worked.
+Finding them is a segmentation problem, which is the kind of problem I spent my PhD on.
+
+## Goals
+
 The first goal is a baseline on the labeled Chactun dataset (buildings, platforms and
 aguadas in the central Yucatan Peninsula), compared against the ECML PKDD 2021
 challenge results. The second is applying the trained model to unlabeled NASA G-LiHT
