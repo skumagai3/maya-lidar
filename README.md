@@ -15,13 +15,6 @@ a laser scanner flown over the canopy, can measure the ground underneath. From t
 map the buildings, platforms and reservoirs of places where people lived and worked.
 Finding them is a segmentation problem, which is the kind of problem I spent my PhD on.
 
-## Goals
-
-The first goal is a baseline on the labeled Chactun dataset (buildings, platforms and
-aguadas in the central Yucatan Peninsula), compared against the ECML PKDD 2021
-challenge results. The second is applying the trained model to unlabeled NASA G-LiHT
-lidar elsewhere on the peninsula.
-
 ![Test tiles: sky-view factor, labels and prediction](docs/figures/tile_grid_best_test.png)
 
 Test tiles from the U-Net trained from scratch: sky-view factor, labels and prediction. These are
