@@ -171,3 +171,21 @@ def per_tile_mean_iou(Y, S, thresholds: dict) -> np.ndarray:
         vals = [iou(Y[k, ..., i], S[k, ..., i], thresholds[c]) for i, c in enumerate(CLASSES) if Y[k, ..., i].any()]
         out[k] = np.mean(vals) if vals else np.nan
     return out
+
+
+def best_tiles(Y, S, thresholds: dict, n: int = 3, min_classes: int = 2, require: str | None = None) -> np.ndarray:
+    """Indices of the n tiles with the highest per-tile mean IoU, among tiles whose
+    labels contain at least min_classes classes. With require set to a class, the
+    last pick is swapped for the best tile containing that class if none of the
+    others does."""
+    present = Y.reshape(len(Y), -1, Y.shape[-1]).any(1)
+    score = np.where(present.sum(1) >= min_classes, per_tile_mean_iou(Y, S, thresholds), np.nan)
+    order = [k for k in np.argsort(-np.nan_to_num(score, nan=-1.0)) if np.isfinite(score[k])]
+    picks = order[:n]
+    if require is not None:
+        i = CLASSES.index(require)
+        if not any(present[k, i] for k in picks):
+            with_cls = [k for k in order if present[k, i]]
+            if with_cls:
+                picks = picks[: n - 1] + with_cls[:1]
+    return np.asarray(picks, int)

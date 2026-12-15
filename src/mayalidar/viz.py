@@ -218,6 +218,31 @@ def show_tile_simple(x, y, title, s=None, thresholds=None):
     return fig
 
 
+def tile_grid(xs, ys, ss, thresholds, row_labels, title):
+    """One row per tile: sky-view factor, labels and predictions (sigmoid output above
+    the class threshold), with classes filled in their colors.
+    xs: list of (H, W, 3) lidar tiles as stored; ys, ss: matching labels and sigmoid outputs."""
+    n = len(xs)
+    fig, ax = plt.subplots(n, 3, figsize=(10.5, 3.5 * n + 0.6), squeeze=False)
+    for k in range(n):
+        base = 0.25 + 0.75 * stretch(xs[k][..., 0])
+        pred = np.stack([ss[k][..., i] > thresholds[c] for i, c in enumerate(CLASSES)], -1).astype(float)
+        ax[k, 0].imshow(base, cmap="gray", vmin=0, vmax=1)
+        ax[k, 1].imshow(overlay(base, ys[k], alpha=0.55))
+        ax[k, 2].imshow(overlay(base, pred, alpha=0.55))
+        for a in ax[k]:
+            a.set_xticks([]), a.set_yticks([])
+        ax[k, 0].set_ylabel(row_labels[k], fontsize=9)
+    for a, name in zip(ax[0], ("lidar (sky-view factor)", "labels", "prediction")):
+        a.set_title(name, fontsize=10)
+    _scale_bar(ax[0, 0])
+    handles = [plt.Rectangle((0, 0), 1, 1, color=CLASS_COLORS[c]) for c in CLASSES]
+    fig.legend(handles, CLASSES, loc="lower center", ncol=3, fontsize=9, frameon=False)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    return fig
+
+
 
 def plot_band_histograms(samples: np.ndarray, title: str):
     """samples: (N, 3) pixel values from the lidar tiles."""
