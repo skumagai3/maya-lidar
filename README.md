@@ -7,6 +7,11 @@ aguadas in the central Yucatan Peninsula), compared against the ECML PKDD 2021
 challenge results. The second is applying the trained model to unlabeled NASA G-LiHT
 lidar elsewhere on the peninsula.
 
+![Test tiles: sky-view factor, labels and prediction](docs/figures/tile_grid_best_test.png)
+
+Test tiles from the U-Net trained from scratch: sky-view factor, labels and prediction. These are
+three of the best-scoring test tiles; mean IoU over all 329 test tiles is 0.663.
+
 ## Data
 
 The Chactun dataset has 2,094 tiles, each 240 m x 240 m at 0.5 m per pixel. A lidar
@@ -52,6 +57,7 @@ mounts Google Drive and saves its outputs to `MyDrive/maya-lidar/runs/`. Set
 | `02_unet_scratch` | How well does a plain U-Net trained from scratch do? |
 | `03_resnet50_unet` | Does an ImageNet-pretrained ResNet50 encoder help? |
 | `04_viewer` | Interactive look at a finished run: sort tiles by error type, toggle layers, move thresholds. No GPU needed. |
+| `05_figures` | Figures from a finished run: the best-scoring test tiles with labels and predictions. |
 
 Each experiment notebook runs a short smoke test (64 tiles, 2 epochs) before the full
 run, then starts TensorBoard (`%tensorboard --logdir /tmp/mayalidar_tensorboard`) so
